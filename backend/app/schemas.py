@@ -25,6 +25,13 @@ class SiteBase(BaseModel):
 class SiteCreate(SiteBase):
     """Payload accepted when registering a new site."""
 
+class SiteUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    location: str | None = Field(default=None, min_length=1, max_length=160)
+    capacity_kw: float | None = Field(default=None, gt=0, le=1_000_000)
+    status: SiteStatus | None = None
+    today_kwh: float | None = Field(default=None, ge=0, le=1_000_000, allow_inf_nan=False)
+
 
 class Site(SiteBase):
     model_config = ConfigDict(from_attributes=True)
