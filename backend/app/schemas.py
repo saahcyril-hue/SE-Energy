@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SiteStatus(StrEnum):
@@ -19,7 +19,7 @@ class SiteBase(BaseModel):
     location: str = Field(min_length=1, max_length=160, examples=["Accra, GH"])
     capacity_kw: float = Field(gt=0, le=1_000_000, examples=[250.0])
     status: SiteStatus = SiteStatus.ONLINE
-    today_kwh: float = Field(default=0.0, ge=0, examples=[812.4])
+    today_kwh: float = Field(default=0.0, ge=0, le = 1_000_000, examples=[812.4])
 
 
 class SiteCreate(SiteBase):
@@ -39,6 +39,12 @@ class MetricsSummary(BaseModel):
     total_capacity_kw: float = Field(ge=0)
     today_kwh: float = Field(ge=0)
     updated_at: datetime
+
+    @model_validator(mode = "After")
+    def validate_count(self):
+        if self.online_count > self.site_count:
+            raise ValueError("Onliine count must be lesser than site_count")
+        return self
 
 
 class HealthStatus(BaseModel):
