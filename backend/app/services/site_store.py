@@ -7,7 +7,9 @@ the API layer only depends on the small interface below.
 
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
-
+from sqlmodel import select, AsyncSession, func
+from sqlmodel.ext.asyncio.session import AsyncSession
+from app.models import SiteRow
 from app.schemas import Site, SiteCreate, SiteStatus
 
 _SEEDED_SITES = [
@@ -72,3 +74,44 @@ class SiteStore:
 
     def delete(self, site_id: UUID) -> bool:
         return self._sites.pop(site_id, None) is not None
+
+
+class SitesService:
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    async def get_all_rows(self) -> list[Site]:
+        rows = await self.session.exec(select(SiteRow).order_by(SiteRow.created_at)).all()
+        return [self.to_site(row) for row in rows]
+
+    async def get_row_by_id(self, row_id: UUID) -> Site | None:
+        row = await self.session.get(SiteRow, row_id)
+        return self.to_site(row) if row else None
+
+    async def create(self, payload: SiteCreate) -> Site:
+        row = await SiteRow(**payload.model_dump(), created_at: func.now())
+        self.session.add(row)
+        await self.session.commit()
+        await self.session.refresh(row)
+        return self.to_site(row)
+
+    async def delete(self, row_id: UUID) -> bool:
+        row = await self.session.get(SiteRow, row_id)
+        if row is None:
+            return False
+        await self.session.delete(row)
+        await self.session.commit()
+        return True
+        
+
+    @staticmethod
+    def to_site(row: SiteRow) -> Site:
+        return Site(
+            id: row.id,
+            name: row.name,
+            location: row.location,
+            capacity_kw: row.capacity_kw,
+            status: row.status,
+            today_kw: row.today_kw,
+            created_at: row.created_at
+        )
